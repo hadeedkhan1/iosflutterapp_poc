@@ -9,8 +9,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  home_widget: ^0.9.1
-  live_activities: ^2.4.9
 
 dev_dependencies:
   flutter_test:

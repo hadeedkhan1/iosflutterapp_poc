@@ -1,12 +1,5 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'dart:async';
-import 'package:live_activities/live_activities.dart';
-import 'package:live_activities/models/url_scheme_data.dart';
-import 'package:home_widget/home_widget.dart';
-
 
 class ElapsedTime {
   final int hundreds;
@@ -23,11 +16,10 @@ class ElapsedTime {
 }
 
 class Dependencies {
-
-  final List<ValueChanged<ElapsedTime>> timerListeners = <ValueChanged<ElapsedTime>>[];
+  final List<ValueChanged<ElapsedTime>> timerListeners =
+      <ValueChanged<ElapsedTime>>[];
   final Stopwatch stopwatch = Stopwatch();
   final int timerMillisecondsRefreshRate = 10;
-  final String appGroupId = 'group.time_tracker.live_activity';
   final String iOSWidgetName = 'TimeWidgets';
   final String androidWidgetName = 'TimeWidget';
 }
@@ -35,39 +27,12 @@ class Dependencies {
 class TimerPage extends StatefulWidget {
   const TimerPage({super.key});
 
-
   @override
   TimerPageState createState() => TimerPageState();
 }
 
 class TimerPageState extends State<TimerPage> {
   final Dependencies dependencies = Dependencies();
-  final LiveActivities liveActivitiesPlugin = LiveActivities();
-  StreamSubscription<UrlSchemeData>? urlSchemeSubscription;
-  bool supportsLiveActivities = false;
-  String? latestActivityId;
-
-  
-  @override
-  void initState() {
-    // Web based platforms do not handle the Platform.is____ so we have to ensure it is not web before running those
-    supportsLiveActivities = !kIsWeb && (Platform.isAndroid || Platform.isIOS);
-    if (supportsLiveActivities)
-    {
-      liveActivitiesPlugin.init(
-        appGroupId: dependencies.appGroupId,
-        urlScheme: 'la'
-      );
-      
-      HomeWidget.setAppGroupId(dependencies.appGroupId);
-      HomeWidget.saveWidgetData<String>('time', "00:00:00");
-      HomeWidget.updateWidget(
-        iOSName: dependencies.iOSWidgetName,
-        androidName: dependencies.androidWidgetName,
-      );
-    }
-    super.initState();
-  }
 
   void leftButtonPressed() {
     setState(() {
@@ -77,34 +42,17 @@ class TimerPageState extends State<TimerPage> {
       } else {
         // Reset
         dependencies.stopwatch.reset();
-        if (supportsLiveActivities && latestActivityId != null)
-        {
-          liveActivitiesPlugin.endAllActivities();
-          latestActivityId = null;
-        }
       }
     });
   }
 
   Future<void> rightButtonPressed() async {
-    String? activityId = latestActivityId;
-    if (supportsLiveActivities && latestActivityId == null)
-    {
-      final Map<String, String> activityModel = {
-        'hours': '00',
-        'minutes': '00',
-        'seconds': '00',
-      };
-
-      activityId = await liveActivitiesPlugin.createActivity(DateTime.now().millisecondsSinceEpoch.toString(), activityModel);
-    }
     setState(() {
       if (dependencies.stopwatch.isRunning) {
         // Stop
         dependencies.stopwatch.stop();
       } else {
         // Start
-        latestActivityId = activityId;
         dependencies.stopwatch.start();
       }
     });
@@ -115,9 +63,7 @@ class TimerPageState extends State<TimerPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Expanded(
-          child: TimerText(dependencies: dependencies, liveActivitiesPlugin: liveActivitiesPlugin, latestActivityId: latestActivityId, supportsLiveActivities: supportsLiveActivities),
-        ),
+        Expanded(child: TimerText(dependencies: dependencies)),
         Expanded(
           flex: 0,
           child: Padding(
@@ -129,33 +75,32 @@ class TimerPageState extends State<TimerPage> {
                   width: 150.0,
                   height: 50.0,
                   child: ElevatedButton(
-                    onPressed: leftButtonPressed, 
+                    onPressed: leftButtonPressed,
                     child: Text(
                       dependencies.stopwatch.isRunning ? "lap" : "reset",
                       style: TextStyle(
                         fontSize: 24,
                         color: Colors.blue,
-                        fontWeight: FontWeight.bold
+                        fontWeight: FontWeight.bold,
                       ),
-                    )
-                  )
+                    ),
+                  ),
                 ),
                 SizedBox(
                   width: 150.0,
                   height: 50.0,
                   child: ElevatedButton(
-                    onPressed: rightButtonPressed, 
+                    onPressed: rightButtonPressed,
                     child: Text(
                       dependencies.stopwatch.isRunning ? "stop" : "start",
                       style: TextStyle(
                         fontSize: 24,
                         color: Colors.blue,
-                        fontWeight: FontWeight.bold
+                        fontWeight: FontWeight.bold,
                       ),
-                    )
-                  )
+                    ),
+                  ),
                 ),
-                
               ],
             ),
           ),
@@ -166,11 +111,8 @@ class TimerPageState extends State<TimerPage> {
 }
 
 class TimerText extends StatefulWidget {
-  const TimerText({super.key, required this.dependencies, required this.liveActivitiesPlugin, this.latestActivityId, required this.supportsLiveActivities});
+  const TimerText({super.key, required this.dependencies});
   final Dependencies dependencies;
-  final LiveActivities liveActivitiesPlugin;
-  final String? latestActivityId;
-  final bool supportsLiveActivities;
 
   @override
   TimerTextState createState() => TimerTextState();
@@ -179,11 +121,13 @@ class TimerText extends StatefulWidget {
 class TimerTextState extends State<TimerText> {
   Timer? timer;
   int milliseconds = 0;
-  int lastActivityUpdate = 0;
 
   @override
   void initState() {
-    timer = Timer.periodic(Duration(milliseconds: widget.dependencies.timerMillisecondsRefreshRate), callback);
+    timer = Timer.periodic(
+      Duration(milliseconds: widget.dependencies.timerMillisecondsRefreshRate),
+      callback,
+    );
     super.initState();
   }
 
@@ -191,10 +135,6 @@ class TimerTextState extends State<TimerText> {
   void dispose() {
     timer?.cancel();
     timer = null;
-    if (widget.supportsLiveActivities)
-    {
-      widget.liveActivitiesPlugin.dispose();
-    }
     super.dispose();
   }
 
@@ -214,25 +154,6 @@ class TimerTextState extends State<TimerText> {
       for (final listener in widget.dependencies.timerListeners) {
         listener(elapsedTime);
       }
-      
-      if (widget.supportsLiveActivities && widget.latestActivityId != null && (widget.dependencies.stopwatch.elapsedMilliseconds - lastActivityUpdate) > 200)
-      {
-        lastActivityUpdate = widget.dependencies.stopwatch.elapsedMilliseconds;
-        var secStr = (seconds % 60).toString().padLeft(2, '0');
-        var minStr = (minutes % 60).toString().padLeft(2, '0');
-        var hrStr = (hours % 60).toString().padLeft(2, '0');
-        final Map<String, String> activityModel = {
-          'minutes': minStr,
-          'seconds': secStr,
-          'hours': hrStr,
-        };
-        widget.liveActivitiesPlugin.updateActivity(widget.latestActivityId!, activityModel);
-        HomeWidget.saveWidgetData<String>('time', "$hrStr:$minStr:$secStr");
-        HomeWidget.updateWidget(
-          iOSName: widget.dependencies.iOSWidgetName,
-          androidName: widget.dependencies.androidWidgetName,
-        );
-      }
     }
   }
 
@@ -243,12 +164,8 @@ class TimerTextState extends State<TimerText> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
-            RepaintBoundary(
-              child: HMSTime(dependencies: widget.dependencies)
-            ),
-            RepaintBoundary(
-              child: Hundreds(dependencies: widget.dependencies)
-            ),
+          RepaintBoundary(child: HMSTime(dependencies: widget.dependencies)),
+          RepaintBoundary(child: Hundreds(dependencies: widget.dependencies)),
         ],
       ),
     );
@@ -275,7 +192,9 @@ class HMSTimeState extends State<HMSTime> {
   }
 
   void onTick(ElapsedTime elapsed) {
-    if (elapsed.minutes != minutes || elapsed.seconds != seconds || elapsed.hours != hours) {
+    if (elapsed.minutes != minutes ||
+        elapsed.seconds != seconds ||
+        elapsed.hours != hours) {
       setState(() {
         minutes = elapsed.minutes;
         seconds = elapsed.seconds;
