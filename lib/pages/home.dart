@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart'; 
 import '../main.dart';
+import 'package:flutter_background_service/flutter_background_service.dart';
 //import main.dart
 import 'dart:async';
 
@@ -16,29 +17,51 @@ class _HomePageState extends State<HomePage> {
   late Stopwatch stopwatch; //stopwatch variable to track time
   late Timer t; //timer variable to update the UI every second
 
-  @override
-  void initState() {
-    super.initState();
-    stopwatch = Stopwatch();// to fix init error for stopwatch
-    t = Timer.periodic(Duration(milliseconds: 30), (timer) {
-      setState(() {});
-    });
-    
-  }
+ @override
+void initState() {
+  super.initState();
+  stopwatch = Stopwatch();
+  
+  // update timer in ui
+  t = Timer.periodic(Duration(milliseconds: 30), (timer) {
+    setState(() {});
+  });
+ // update timer in notification
+  Timer.periodic(Duration(seconds: 1), (timer) {
+    if (stopwatch.isRunning) {
+      FlutterBackgroundService().invoke('updateTime', {
+        'time': formatTime(stopwatch.elapsed.inMilliseconds)
+      });
+    }
+  });
+}
 
-  void toggleStopwatch() { //function to switch stopwatch states for stop start button
+
+  void toggleStopwatch() async{ //function to switch stopwatch states for stop start button
+    final service = FlutterBackgroundService(); //notification
+
     if (stopwatch.isRunning) {
       stopwatch.stop();
+      service.invoke('stopService'); 
     } 
     else {
       stopwatch.start();
+       
+      bool isServiceActive = await service.isRunning();
+      if (!isServiceActive) {
+        await service.startService();
+        await Future.delayed(Duration(seconds: 1)); // Wait for the service to start
 
-      };
+      }
+      service.invoke('updateTime', {'time': formatTime(stopwatch.elapsed.inMilliseconds)});
+     // service.invoke('setAsForeground');
+    }
     
     setState(() { //button state change
       isRunning = !isRunning;
     });
   }
+
 
   String formatTime(int milliseconds) { 
     var milli = stopwatch.elapsed.inMilliseconds; //incoming time
