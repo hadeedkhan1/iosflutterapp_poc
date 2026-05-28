@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.example.time_tracker"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -38,6 +38,8 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+    compileSdkMinor = 1
+    buildToolsVersion = "36.1.0"
 }
 
 flutter {

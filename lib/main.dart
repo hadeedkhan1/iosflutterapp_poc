@@ -2,27 +2,56 @@ import 'package:flutter/material.dart';
 import 'pages/home.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'dart:async';
 
-final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
-    FlutterLocalNotificationsPlugin();
+final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin(); //noti plugin instance
 
+@pragma('vm:entry-point') // always watching 👀😬😟😰😓
+void notificationTapBackground(NotificationResponse notificationResponse) {
+  print('Action tapped: ${notificationResponse.actionId}');
+  if (notificationResponse.actionId == 'startstop') {
+    final service = FlutterBackgroundService();
+    service.invoke('toggleStopwatch');
+  }
+
+  if (notificationResponse.actionId == 'reset') {
+    final service = FlutterBackgroundService();
+    service.invoke('resetStopwatch');
+  }  
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  if (await Permission.notification.isDenied) {
+    await Permission.notification.request();
+  }
+
   const AndroidNotificationChannel channel = AndroidNotificationChannel(
     'ongoing_channel',
     'Time Tracker',
     description: 'Shows stopwatch time',
     importance: Importance.high,
   );
+
+
   await flutterLocalNotificationsPlugin
-      .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>()
-      ?.createNotificationChannel(channel);
+    .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>()
+    ?.createNotificationChannel(channel);
+
+
+  const AndroidInitializationSettings initializationSettingsAndroid = AndroidInitializationSettings('@mipmap/ic_launcher');
+  const InitializationSettings initializationSettings = InitializationSettings(android: initializationSettingsAndroid);
+
+  await flutterLocalNotificationsPlugin.initialize(
+    settings: initializationSettings, 
+    onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
+    );
 
   await initializeService();
-  runApp(const MyApp());
+    runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
@@ -37,7 +66,6 @@ class MyApp extends StatelessWidget {
   }
 }
 
-
  //notification initialization in the background
 Future<void> initializeService() async {
   final service = FlutterBackgroundService();
@@ -48,59 +76,101 @@ Future<void> initializeService() async {
       isForegroundMode: true,
       autoStart: false,
       notificationChannelId: 'ongoing_channel',
-      initialNotificationTitle: 'Tracking Your Time',
-      initialNotificationContent: '00:00:00',
       foregroundServiceTypes: [AndroidForegroundType.dataSync],  
     ),
     iosConfiguration: IosConfiguration(),
   );
 }
+
+//moved the stopwatch logic here so it can run in background and make life easier instead of having two seperate timers
+String formatTime(int milliseconds) {
+  int hours = (milliseconds ~/ (1000 * 60 * 60)) % 24;
+  int minutes = (milliseconds ~/ (1000 * 60)) % 60;
+  int seconds = (milliseconds ~/ 1000) % 60;
+
+  String hoursStr = hours.toString().padLeft(2, '0');
+  String minutesStr = minutes.toString().padLeft(2, '0');
+  String secondsStr = seconds.toString().padLeft(2, '0');
+  return "$hoursStr:$minutesStr:$secondsStr";
+}
+
 // middleman to listen for events and update notification content from home.dart
 @pragma('vm:entry-point')
-void onStart(ServiceInstance service) async{
+void onStart(ServiceInstance service) async { // init/onstart
   if (service is AndroidServiceInstance) {
     await service.setAsForegroundService();
   }
 
-      // const AndroidNotificationChannel channel = AndroidNotificationChannel(
-      //   'ongoing_channel', // id
-      //   'Time Tracker', 
-      //   description: 'Shows stopwatch time',
-      //   importance: Importance.low,
-      // );
+  final stopwatch = Stopwatch();
 
-  //     await flutterLocalNotificationsPlugin
-  //         .resolvePlatformSpecificImplementation<
-  //             AndroidFlutterLocalNotificationsPlugin>()
-  //         ?.createNotificationChannel(channel);
-
-  //     await (service as AndroidServiceInstance).setAsForegroundService();
-  // }  
-   // service.on('setAsForeground').listen((event) {
-      //await service.setAsForegroundService();
-    //}
-   // );
-
-    service.on('setAsBackground').listen((event) {
-      if (service is AndroidServiceInstance) {
-        service.setAsBackgroundService();
-      }
+  // notification button and app button call
+  service.on('toggleStopwatch').listen((event) {
+    if (stopwatch.isRunning) {
+      stopwatch.stop();
+    } else {
+      stopwatch.start();
     }
-    );
-  
 
-  //ui listenting to close the panel
+    // tell UI
+    service.invoke('timeUpdate', {
+      'time': formatTime(stopwatch.elapsed.inMilliseconds),
+      'running': stopwatch.isRunning,
+    });
+  });
+
+  Timer.periodic(Duration(seconds: 1), (_) async {
+    final time =
+        formatTime(stopwatch.elapsed.inMilliseconds);
+
+    // update UI
+    service.invoke('timeUpdate', {
+      'time': time,
+      'running': stopwatch.isRunning,
+    });
+
+    // update notification
+    await flutterLocalNotificationsPlugin.show(
+      id: 888,
+      title: 'Tracking Your Time',
+      body: time,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          'ongoing_channel',
+          'Time Tracker',
+          channelDescription: 'Shows stopwatch time',
+          importance: Importance.high,
+          priority: Priority.high,
+          ongoing: true,
+          onlyAlertOnce: true,
+          actions: <AndroidNotificationAction>[
+            const AndroidNotificationAction(
+              'startstop',
+              'Start/Stop',
+              showsUserInterface: false, // Controls app open for play/pause
+            ),
+            const AndroidNotificationAction(
+              'reset',
+              'Reset',
+              showsUserInterface: false, //Controlls app open for reset
+            )
+          ],
+        ),
+      ),
+    );
+  });
+
   service.on('stopService').listen((event) {
     service.stopSelf();
   });
 
-  //listen for live string updates from home.dart
-  service.on('updateTime').listen((event) {
-    if (service is AndroidServiceInstance) {
-      service.setForegroundNotificationInfo(
-        title: "Tracking Your Time",
-        content: event!['time'] ?? '00:00:00',
-      );
-    }
+  service.on('resetStopwatch').listen((event) {
+  stopwatch.reset();
+
+  service.invoke('timeUpdate', {
+    'time': formatTime(
+      stopwatch.elapsed.inMilliseconds,
+    ),
+    'running': stopwatch.isRunning,
   });
+});
 }
