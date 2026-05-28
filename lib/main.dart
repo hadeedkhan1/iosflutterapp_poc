@@ -165,10 +165,9 @@ void onStart(ServiceInstance service) async { // init/onstart
               'newtask',
               'New Task',
               showsUserInterface: false,
-              inputs: <AndroidNotificationActionInput>[ // Always open app when notification is tapped
+              inputs: <AndroidNotificationActionInput>[ 
                 const AndroidNotificationActionInput(
                   label: 'Start Next Task',
-                //  'Enter task name',
                 )
               ]
             ) 
