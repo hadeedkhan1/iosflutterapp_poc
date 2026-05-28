@@ -19,6 +19,12 @@ void notificationTapBackground(NotificationResponse notificationResponse) {
     final service = FlutterBackgroundService();
     service.invoke('resetStopwatch');
   }  
+
+  if (notificationResponse.actionId == 'newtask') {
+    final service = FlutterBackgroundService();
+    debugPrint('New task started: ${notificationResponse.input}');
+    service.invoke('newTask');
+  }  
 }
 
 void main() async {
@@ -142,6 +148,8 @@ void onStart(ServiceInstance service) async { // init/onstart
           priority: Priority.high,
           ongoing: true,
           onlyAlertOnce: true,
+          
+           visibility: NotificationVisibility.public,
           actions: <AndroidNotificationAction>[
             const AndroidNotificationAction(
               'startstop',
@@ -152,7 +160,18 @@ void onStart(ServiceInstance service) async { // init/onstart
               'reset',
               'Reset',
               showsUserInterface: false, //Controlls app open for reset
-            )
+            ),
+           const AndroidNotificationAction(
+              'newtask',
+              'New Task',
+              showsUserInterface: false,
+              inputs: <AndroidNotificationActionInput>[ // Always open app when notification is tapped
+                const AndroidNotificationActionInput(
+                  label: 'Start Next Task',
+                //  'Enter task name',
+                )
+              ]
+            ) 
           ],
         ),
       ),
