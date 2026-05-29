@@ -10,7 +10,7 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   bool isRunning = false;
   //late Stopwatch stopwatch;
@@ -20,6 +20,7 @@ class _HomePageState extends State<HomePage> {
 @override
 void initState() {
   super.initState();
+  WidgetsBinding.instance.addObserver(this);
 
   final service = FlutterBackgroundService();
 
@@ -29,6 +30,22 @@ void initState() {
       isRunning = event?['running'] ?? false;
     });
   });
+}
+
+@override
+void dispose() {
+  WidgetsBinding.instance.removeObserver(this);
+  super.dispose();
+}
+
+@override
+void didChangeAppLifecycleState(AppLifecycleState state) {
+  if (state == AppLifecycleState.detached) {
+    final service = FlutterBackgroundService();
+    if (isRunning) {
+      service.invoke('stopService');
+    }
+  }
 }
 
 void toggleStopwatch() async {
