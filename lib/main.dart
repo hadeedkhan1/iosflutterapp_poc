@@ -24,7 +24,12 @@ void notificationTapBackground(NotificationResponse notificationResponse) {
     final service = FlutterBackgroundService();
     debugPrint('New task started: ${notificationResponse.input}');
     service.invoke('newTask');
-  }  
+  }
+  
+  if (notificationResponse.actionId == 'stop_service') {
+    final service = FlutterBackgroundService();
+    service.stopSelf();
+  }
 }
 
 void main() async {
