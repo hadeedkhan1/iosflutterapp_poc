@@ -108,7 +108,7 @@ String formatTime(int milliseconds) {
                   //FlutterBackgroundService().invoke('stopService'); bug that stopped timer update at 0:00:00
                   if (isRunning){  // fixed a bug where reset would also start stopwatch if stopped 
                     toggleStopwatch();
-                    FlutterBackgroundService().invoke('stopService');
+                    //FlutterBackgroundService().invoke('stopService');
                     
                   }
 

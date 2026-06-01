@@ -17,7 +17,7 @@ void notificationTapBackground(NotificationResponse notificationResponse) {
 
   if (notificationResponse.actionId == 'reset') {
     final service = FlutterBackgroundService();
-    service.invoke('stopService');
+    //service.invoke('stopService'); kills notification widget but we don't want that rn
     service.invoke('resetStopwatch');
   }  
 
