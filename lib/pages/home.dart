@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart'; 
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'dart:async';
-//import '../main.dart';
+import '../main.dart';
 
 class HomePage extends StatefulWidget {
   HomePage({super.key});  
@@ -20,7 +20,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 @override
 void initState() {
   super.initState();
-  WidgetsBinding.instance.addObserver(this);
 
   final service = FlutterBackgroundService();
 
@@ -33,20 +32,23 @@ void initState() {
 }
 
 @override
+void didChangeAppLifecycleState(AppLifecycleState state) {
+  if (state == AppLifecycleState.detached) {
+   // flutterLocalNotificationsPlugin.cancel(id: 888); // same ID you used in show()
+    final service = FlutterBackgroundService();
+    service.invoke('stopService');
+
+  }
+}
+
+@override
 void dispose() {
+ // flutterLocalNotificationsPlugin.cancel(id: 888);
+  FlutterBackgroundService().invoke('stopService');
   WidgetsBinding.instance.removeObserver(this);
   super.dispose();
 }
 
-@override
-void didChangeAppLifecycleState(AppLifecycleState state) {
-  if (state == AppLifecycleState.detached) {
-    final service = FlutterBackgroundService();
-    if (isRunning) {
-      service.invoke('stopService');
-    }
-  }
-}
 
 void toggleStopwatch() async {
   final service = FlutterBackgroundService();
@@ -98,13 +100,18 @@ String formatTime(int milliseconds) {
               children: [
       
                 SizedBox(width: 16),
-                ElevatedButton(onPressed: () {
+                ElevatedButton(onPressed: () async {
                   displayTime = "00:00:00";
                   FlutterBackgroundService()
                   .invoke('resetStopwatch');
+                  await stopForegroundService();
+                  //FlutterBackgroundService().invoke('stopService'); bug that stopped timer update at 0:00:00
                   if (isRunning){  // fixed a bug where reset would also start stopwatch if stopped 
                     toggleStopwatch();
+                    FlutterBackgroundService().invoke('stopService');
+                    
                   }
+
                  // toggleStopwatch();
                 }, 
                 child: Text("Reset", style: TextStyle(color: Colors.white)), style: ElevatedButton.styleFrom(backgroundColor: Colors.black),),

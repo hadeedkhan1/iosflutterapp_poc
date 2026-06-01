@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://github.com">
+    xmlns:tools="http://schemas.android.com/tools">
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
@@ -14,10 +14,11 @@
 
         <service 
             android:name="id.flutter.flutter_background_service.BackgroundService" 
+            android:stopWithTask="true" 
             android:exported="true" 
-            android:foregroundServiceType="dataSync|location"
-            tools:replace="android:exported" />
-             <!--wth-->
+            android:foregroundServiceType="dataSync|location" 
+            tools:replace="android:stopWithTask,android:exported" />
+                <!--wth-->
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -17,6 +17,7 @@ void notificationTapBackground(NotificationResponse notificationResponse) {
 
   if (notificationResponse.actionId == 'reset') {
     final service = FlutterBackgroundService();
+    service.invoke('stopService');
     service.invoke('resetStopwatch');
   }  
 
@@ -24,12 +25,7 @@ void notificationTapBackground(NotificationResponse notificationResponse) {
     final service = FlutterBackgroundService();
     debugPrint('New task started: ${notificationResponse.input}');
     service.invoke('newTask');
-  }
-  
-  if (notificationResponse.actionId == 'stop_service') {
-    final service = FlutterBackgroundService();
-    service.stopSelf();
-  }
+  }  
 }
 
 void main() async {
@@ -65,6 +61,13 @@ void main() async {
     runApp(const MyApp());
 }
 
+Future<void> stopForegroundService() async {
+  final service = FlutterBackgroundService();
+  if (await service.isRunning()) {
+    service.invoke("stopService");
+  }
+}
+
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -93,6 +96,8 @@ Future<void> initializeService() async {
   );
 }
 
+
+
 //moved the stopwatch logic here so it can run in background and make life easier instead of having two seperate timers
 String formatTime(int milliseconds) {
   int hours = (milliseconds ~/ (1000 * 60 * 60)) % 24;
@@ -105,6 +110,8 @@ String formatTime(int milliseconds) {
   return "$hoursStr:$minutesStr:$secondsStr";
 }
 
+
+
 // middleman to listen for events and update notification content from home.dart
 @pragma('vm:entry-point')
 void onStart(ServiceInstance service) async { // init/onstart
@@ -113,11 +120,19 @@ void onStart(ServiceInstance service) async { // init/onstart
   }
 
   final stopwatch = Stopwatch();
+   Timer? notificationTimer;
+
+notificationTimer = Timer.periodic(Duration(seconds: 1), (_) async {
+  if (!stopwatch.isRunning) return; // ADD THIS
+  // ... rest unchanged
+});
 
   // notification button and app button call
   service.on('toggleStopwatch').listen((event) {
     if (stopwatch.isRunning) {
       stopwatch.stop();
+      flutterLocalNotificationsPlugin.cancel(id: 888); 
+     // service.stopSelf();
     } else {
       stopwatch.start();
     }
@@ -129,7 +144,7 @@ void onStart(ServiceInstance service) async { // init/onstart
     });
   });
 
-  Timer.periodic(Duration(seconds: 1), (_) async {
+  notificationTimer = Timer.periodic(Duration(seconds: 1), (_) async {
     final time =
         formatTime(stopwatch.elapsed.inMilliseconds);
 
@@ -151,7 +166,7 @@ void onStart(ServiceInstance service) async { // init/onstart
           channelDescription: 'Shows stopwatch time',
           importance: Importance.high,
           priority: Priority.high,
-          ongoing: true,
+          ongoing: false,
           onlyAlertOnce: true,
           
            visibility: NotificationVisibility.public,
@@ -183,11 +198,18 @@ void onStart(ServiceInstance service) async { // init/onstart
   });
 
   service.on('stopService').listen((event) {
+    notificationTimer?.cancel();
+    notificationTimer = null;
+    flutterLocalNotificationsPlugin.cancel(id: 888);
     service.stopSelf();
   });
 
   service.on('resetStopwatch').listen((event) {
   stopwatch.reset();
+  notificationTimer?.cancel(); 
+  notificationTimer = null;
+  //stopForegroundService ();
+  flutterLocalNotificationsPlugin.cancelAll();
 
   service.invoke('timeUpdate', {
     'time': formatTime(
