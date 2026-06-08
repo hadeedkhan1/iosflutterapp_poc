@@ -12,6 +12,7 @@ dependencies:
   flutter_background_service: ^5.1.0
   flutter_local_notifications: ^21.0.0
   permission_handler: 11.4.0 
+  live_activities: ^2.4.3
 
 dev_dependencies:
   flutter_test:

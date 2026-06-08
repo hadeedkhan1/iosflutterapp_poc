@@ -49,16 +49,35 @@ void main() async {
     ?.createNotificationChannel(channel);
 
 
-  const AndroidInitializationSettings initializationSettingsAndroid = AndroidInitializationSettings('@mipmap/ic_launcher');
-  const InitializationSettings initializationSettings = InitializationSettings(android: initializationSettingsAndroid);
+  final AndroidInitializationSettings initializationSettingsAndroid = AndroidInitializationSettings('@mipmap/ic_launcher');
+  final DarwinInitializationSettings initializationSettingsIOS = DarwinInitializationSettings(
+    requestAlertPermission: true,
+    requestBadgePermission: true,
+    requestSoundPermission: true,
+    notificationCategories: [
+      DarwinNotificationCategory(
+        'stopwatch_category',
+        actions: [
+          DarwinNotificationAction.plain('startstop', 'Start/Stop'),
+          DarwinNotificationAction.plain('reset', 'Reset'),
+        ],
+      ),
+    ],
+  );
+  final InitializationSettings initializationSettings = InitializationSettings(
+    android: initializationSettingsAndroid,
+    iOS: initializationSettingsIOS,
+  );
+
 
   await flutterLocalNotificationsPlugin.initialize(
     settings: initializationSettings, 
     onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
+    onDidReceiveNotificationResponse: notificationTapBackground,
     );
 
   await initializeService();
-    runApp(const MyApp());
+  runApp(const MyApp());
 }
 
 Future<void> stopForegroundService() async {
@@ -99,6 +118,7 @@ Future<void> initializeService() async {
 
 
 //moved the stopwatch logic here so it can run in background and make life easier instead of having two seperate timers
+//but then it made my life harder for ios because ios cant do background services
 String formatTime(int milliseconds) {
   int hours = (milliseconds ~/ (1000 * 60 * 60)) % 24;
   int minutes = (milliseconds ~/ (1000 * 60)) % 60;
@@ -122,10 +142,6 @@ void onStart(ServiceInstance service) async { // init/onstart
   final stopwatch = Stopwatch();
    Timer? notificationTimer;
 
-notificationTimer = Timer.periodic(Duration(seconds: 1), (_) async {
-  if (!stopwatch.isRunning) return; // ADD THIS
-  // ... rest unchanged
-});
 
   // notification button and app button call
   service.on('toggleStopwatch').listen((event) {
@@ -186,7 +202,7 @@ notificationTimer = Timer.periodic(Duration(seconds: 1), (_) async {
               'New Task',
               showsUserInterface: false,
               inputs: <AndroidNotificationActionInput>[ 
-                const AndroidNotificationActionInput(
+                AndroidNotificationActionInput(
                   label: 'Start Next Task',
                 )
               ]
